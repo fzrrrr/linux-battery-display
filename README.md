@@ -18,24 +18,24 @@ cd linux-battery-display
 ./gradlew build
 ```
 
-This builds for **Minecraft 26.4**. All dependency versions are set in `gradle.properties`. The JAR ends up in `build/libs/`, for example `batterydisplay-26.4-0.4.4.jar`. Don't use the `-sources.jar`, which only contains source code.
+This builds for **Minecraft 26.4** by default. The matching dependency versions for each supported Minecraft version are defined in `build.gradle`; `gradle.properties` sets the default Minecraft version and common tool versions. The JAR ends up in `build/libs/`, for example `batterydisplay-26.4-0.4.4.jar`. Don't use the `-sources.jar`, which only contains source code.
 
 The first build downloads Minecraft and Fabric and takes a few minutes. Later builds are much faster.
 
 ### Other Minecraft versions
-The same code builds for other versions. Pass the matching dependency versions on the command line:
+The same code builds for other versions. Pass the Minecraft version on the command line and the matching Fabric API, Mod Menu, mod version, and compatibility source sets are selected automatically:
 
 | Minecraft | Command |
 | --- | --- |
-| 26.1 | `./gradlew clean build -Pminecraft_version=26.1 '-Pminecraft_dependency=~26.1' -Pfabric_api_version=0.145.1+26.1 -Pmodmenu_version=18.0.2 -Pmod_version=26.1-0.4.4` |
-| 26.2 | `./gradlew clean build -Pminecraft_version=26.2 '-Pminecraft_dependency=~26.2' -Pfabric_api_version=0.161.0+26.2 -Pmodmenu_version=20.0.3 -Pmod_version=26.2-0.4.4` |
-| 26.3 | `./gradlew clean build -Pminecraft_version=26.3 '-Pminecraft_dependency=~26.3' -Pfabric_api_version=0.167.0+26.3 -Pmodmenu_version=21.0.1 -Pmod_version=26.3-0.4.4` |
+| 26.1 | `./gradlew clean build -Pminecraft_version=26.1` |
+| 26.2 | `./gradlew clean build -Pminecraft_version=26.2` |
+| 26.3 | `./gradlew clean build -Pminecraft_version=26.3` |
 | 26.4 | `./gradlew clean build` |
 
-Fabric API and Mod Menu versions belong to one Minecraft version, so never mix them. Keep `clean` in the command whenever you switch versions.
+Fabric API and Mod Menu versions belong to one Minecraft version; the version matrix in `build.gradle` keeps them matched. Add a new entry to `minecraftProfiles` there to support another version. Keep `clean` in the command whenever you switch versions.
 
 ### Install
-1. Install **Fabric Loader 0.20.0 or newer** for your Minecraft version.
+1. Install **Fabric Loader 0.18.4 or newer** for Minecraft 26.1–26.2, **0.19.2 or newer** for 26.3, or **0.20.0 or newer** for 26.4.
 2. Put the built JAR and the matching **[Fabric API](https://modrinth.com/mod/fabric-api)** into your instance's `mods` folder.
 3. Optional: add **[Mod Menu](https://modrinth.com/mod/modmenu)** to change settings in-game. Without it, edit `config/batterydisplay.json`.
 
