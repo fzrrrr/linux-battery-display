@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "batterydisplay",
+  "icon": "assets/batterydisplay/icon.png",
+  "authors": ["fzrrrr"],
+  "version": "${version}",
+  "name": "Linux Battery Display",
+  "description": "A small, Linux battery percentage display in the bottom-right corner of your HUD.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "lat.acer.batterydisplay.BatteryDisplayFabric"
+    ],
+    "modmenu": [
+      "lat.acer.batterydisplay.BatteryDisplayModMenu"
+    ]
+  },
+  "suggests": {
+    "modmenu": "*"
+  },
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "minecraft": "${minecraft_dependency}",
+    "java": ">=${java_version}",
+    "fabric-api": ">=${fabric_version}"
+  }
+}

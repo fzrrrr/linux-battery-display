@@ -4,6 +4,7 @@
 build/
 bin/
 run/
+runs/
 logs/
 .idea/
 *.iml

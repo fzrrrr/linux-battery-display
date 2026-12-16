@@ -1,0 +1,68 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.neoforged.moddev'
+}
+
+repositories {
+    mavenCentral()
+}
+
+neoForge {
+    version = neoforge_version
+    runs {
+        client {
+            client()
+            gameDirectory = this.mkdir(this.file('runs/client'))
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+// 26.1-26.3 register GuiLayers; 26.4 registers HudLayers.
+sourceSets.main.java.srcDir(hud_compat)
+
+def verifyModJar = tasks.register('verifyModJar') {
+    group = 'verification'
+    description = 'Checks the packaged mod metadata, entry point, and artwork.'
+    inputs.file(tasks.named('jar', Jar).flatMap { it.archiveFile })
+
+    doLast { task ->
+        new java.util.zip.ZipFile(task.inputs.files.singleFile).withCloseable { zip ->
+            def metadataEntry = zip.getEntry('META-INF/neoforge.mods.toml')
+            if (metadataEntry == null) {
+                throw new GradleException('The JAR is missing META-INF/neoforge.mods.toml')
+            }
+            def metadata = zip.getInputStream(metadataEntry).withCloseable { stream ->
+                stream.getText('UTF-8')
+            }
+            if (!metadata.contains('modId = "batterydisplay"')) {
+                throw new GradleException('Expected the mod ID batterydisplay')
+            }
+            if (!metadata.contains(project.version.toString())) {
+                throw new GradleException("Expected mod version ${project.version} in neoforge.mods.toml")
+            }
+            if (zip.getEntry('lat/acer/batterydisplay/BatteryDisplayNeoForge.class') == null) {
+                throw new GradleException('The NeoForge entry-point class is missing from the JAR')
+            }
+            def assets = ['assets/batterydisplay/icon.png',
+                          'assets/batterydisplay/textures/gui/bolt.png']
+            (0..13).each { index ->
+                def suffix = index < 10 ? "0${index}" : "${index}"
+                assets.add("assets/batterydisplay/textures/gui/battery_${suffix}.png".toString())
+            }
+            assets.each { path ->
+                if (zip.getEntry(path) == null) {
+                    throw new GradleException("Artwork is missing from the JAR: ${path}")
+                }
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn verifyModJar
+}
