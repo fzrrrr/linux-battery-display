@@ -18,9 +18,16 @@ loom {
     }
 }
 
-// Minecraft 26.1.x moved one call (the toast manager); everything newer shares one shim.
-sourceSets.client.java.srcDir(
-        minecraft_version.startsWith('26.1') ? 'src/compat/26.1/java' : 'src/compat/26.2/java')
+// Version-specific shims: 26.1 moved the toast manager; 26.4 changed HUD rendering,
+// sound helpers, and GUI blit pipelines.
+def toastCompat = minecraft_version.startsWith('26.1')
+        ? 'src/compat/26.1/java'
+        : 'src/compat/26.2/java'
+def clientCompat = minecraft_version.startsWith('26.4')
+        ? 'src/compat/26.4/java'
+        : 'src/compat/legacy/java'
+sourceSets.client.java.srcDir(toastCompat)
+sourceSets.client.java.srcDir(clientCompat)
 
 repositories {
     mavenCentral()

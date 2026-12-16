@@ -10,19 +10,14 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.SystemToast;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Util;
 
 public final class BatteryDisplayClient implements ClientModInitializer {
@@ -88,7 +83,7 @@ public final class BatteryDisplayClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
 
         // Inherit vanilla's hide-HUD (F1) behavior from the chat layer.
-        HudElementRegistry.attachElementBefore(
+        ClientCompat.registerHudBefore(
                 VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("batterydisplay", "battery"),
                 this::render);
@@ -105,8 +100,7 @@ public final class BatteryDisplayClient implements ClientModInitializer {
             return;
         }
         if (config.warningSound) {
-            client.getSoundManager().play(
-                    SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, 1.0F));
+            ClientCompat.playBell(client);
         }
         if (config.warningToast) {
             SystemToast.addOrUpdate(ToastAccess.of(client), WARNING_TOAST,
@@ -123,7 +117,7 @@ public final class BatteryDisplayClient implements ClientModInitializer {
                 && state.percentage().getAsInt() > config.hideAbovePercent;
     }
 
-    private void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    private void render(GuiGraphicsExtractor graphics) {
         var client = Minecraft.getInstance();
         BatteryState state = batteryState;
         // No usable battery (e.g. a desktop PC): draw nothing at all.
@@ -142,11 +136,11 @@ public final class BatteryDisplayClient implements ClientModInitializer {
         int y = position.y();
 
         // Crop the transparent rows: the HUD row follows the visible battery, not its canvas.
-        graphics.blit(RenderPipelines.GUI_TEXTURED, BATTERY_ICONS[state.iconIndex()],
+        ClientCompat.blit(graphics, BATTERY_ICONS[state.iconIndex()],
                 x, y, 0.0F, (float) ICON_TOP,
                 ICON_WIDTH, ICON_HEIGHT, TEXTURE_SIZE, TEXTURE_SIZE);
         if (state.charging()) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, BOLT_ICON,
+            ClientCompat.blit(graphics, BOLT_ICON,
                     x + ICON_WIDTH - BOLT_SIZE, y + ICON_HEIGHT - BOLT_SIZE,
                     0.0F, 0.0F, BOLT_SIZE, BOLT_SIZE, BOLT_SIZE, BOLT_SIZE);
         }
