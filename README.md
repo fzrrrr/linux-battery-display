@@ -19,7 +19,7 @@ You don't need to install Gradle. The included wrapper (`./gradlew`) downloads t
 
 ### Build
 ```sh
-git clone https://github.com/xy0acer/linux-battery-display
+git clone https://github.com/fzrrrr/linux-battery-display
 cd linux-battery-display
 ./gradlew build
 ```
