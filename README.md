@@ -51,7 +51,7 @@ The version matrix lives in the root `build.gradle` (`minecraftProfiles`); it ke
 3. Optional: add **[Mod Menu](https://modrinth.com/mod/modmenu)** to change settings in-game. Without it, edit `config/batterydisplay.json`.
 
 **NeoForge**
-1. Install the matching **NeoForge** (26.1.2.130+ for 26.1, 26.2.0.95+ for 26.2, 26.3.0.119+ for 26.3, 26.4.0.34-beta+ for 26.4).
+1. Install the matching **NeoForge** (26.1.0.19-beta+ for 26.1, 26.2.0.95+ for 26.2, 26.3.0.119+ for 26.3, 26.4.0.34-beta+ for 26.4).
 2. Put the built `batterydisplay-neoforge-<mc>-0.4.5.jar` into your instance's `mods` folder.
 3. Settings are available from the **Mods** screen; the config file is `config/batterydisplay.json`.
 
