@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "batterydisplay",
   "icon": "assets/batterydisplay/icon.png",
-  "authors": ["192wks"],
+  "authors": ["fzrrrr"],
   "version": "${version}",
   "name": "Linux Battery Display",
   "description": "A small, Linux battery percentage display in the bottom-right corner of your HUD.",
