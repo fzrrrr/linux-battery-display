@@ -5,36 +5,40 @@ plugins {
 // Per-version dependency and compatibility matrix. Select with -Pminecraft_version=26.2.
 def minecraftProfiles = [
         '26.1': [
-                dependency  : '~26.1',
-                fabricApi   : '0.145.1+26.1',
-                modMenu     : '18.0.2',
-                modVersion  : '26.1-0.4.4',
-                toastCompat : 'src/compat/26.1/java',
-                clientCompat: 'src/compat/legacy/java',
+                dependency   : '~26.1',
+                loaderVersion: '0.18.4',
+                fabricApi    : '0.143.12+26.1',
+                modMenu      : '18.0.0',
+                modVersion   : '26.1-0.4.4',
+                toastCompat  : 'src/compat/26.1/java',
+                clientCompat : 'src/compat/legacy/java',
         ],
         '26.2': [
-                dependency  : '~26.2',
-                fabricApi   : '0.161.0+26.2',
-                modMenu     : '20.0.3',
-                modVersion  : '26.2-0.4.4',
-                toastCompat : 'src/compat/26.2/java',
-                clientCompat: 'src/compat/legacy/java',
+                dependency   : '~26.2',
+                loaderVersion: '0.18.4',
+                fabricApi    : '0.145.6+26.2',
+                modMenu      : '19.0.0-alpha.1',
+                modVersion   : '26.2-0.4.4',
+                toastCompat  : 'src/compat/26.2/java',
+                clientCompat : 'src/compat/legacy/java',
         ],
         '26.3': [
-                dependency  : '~26.3',
-                fabricApi   : '0.167.0+26.3',
-                modMenu     : '21.0.1',
-                modVersion  : '26.3-0.4.4',
-                toastCompat : 'src/compat/26.2/java',
-                clientCompat: 'src/compat/legacy/java',
+                dependency   : '~26.3',
+                loaderVersion: '0.19.2',
+                fabricApi    : '0.153.1+26.3',
+                modMenu      : '21.0.0',
+                modVersion   : '26.3-0.4.4',
+                toastCompat  : 'src/compat/26.2/java',
+                clientCompat : 'src/compat/legacy/java',
         ],
         '26.4': [
-                dependency  : '~26.4',
-                fabricApi   : '0.164.1+26.4',
-                modMenu     : '22.0.0-alpha.1',
-                modVersion  : '26.4-0.4.4',
-                toastCompat : 'src/compat/26.2/java',
-                clientCompat: 'src/compat/26.4/java',
+                dependency   : '~26.4',
+                loaderVersion: '0.20.0',
+                fabricApi    : '0.164.1+26.4',
+                modMenu      : '22.0.0-alpha.1',
+                modVersion   : '26.4-0.4.4',
+                toastCompat  : 'src/compat/26.2/java',
+                clientCompat : 'src/compat/26.4/java',
         ],
 ]
 def minecraftVersion = providers.gradleProperty('minecraft_version').getOrElse('26.4')
@@ -76,7 +80,7 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraftVersion}"
-    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc:fabric-loader:${profile.loaderVersion}"
     implementation "net.fabricmc.fabric-api:fabric-api:${profile.fabricApi}"
     // Optional: compiled against, present in runClient, never required by the JAR.
     compileOnly "com.terraformersmc:modmenu:${profile.modMenu}"
@@ -90,7 +94,7 @@ dependencies {
 processResources {
     def modVersion = project.version
     def minecraftDependency = profile.dependency
-    def loaderVersion = project.loader_version
+    def loaderVersion = profile.loaderVersion
     def fabricApiVersion = profile.fabricApi
     inputs.property 'version', modVersion
     inputs.property 'minecraftDependency', minecraftDependency
