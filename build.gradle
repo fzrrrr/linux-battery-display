@@ -2,7 +2,49 @@ plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-version = project.mod_version
+// Per-version dependency and compatibility matrix. Select with -Pminecraft_version=26.2.
+def minecraftProfiles = [
+        '26.1': [
+                dependency  : '~26.1',
+                fabricApi   : '0.145.1+26.1',
+                modMenu     : '18.0.2',
+                modVersion  : '26.1-0.4.4',
+                toastCompat : 'src/compat/26.1/java',
+                clientCompat: 'src/compat/legacy/java',
+        ],
+        '26.2': [
+                dependency  : '~26.2',
+                fabricApi   : '0.161.0+26.2',
+                modMenu     : '20.0.3',
+                modVersion  : '26.2-0.4.4',
+                toastCompat : 'src/compat/26.2/java',
+                clientCompat: 'src/compat/legacy/java',
+        ],
+        '26.3': [
+                dependency  : '~26.3',
+                fabricApi   : '0.167.0+26.3',
+                modMenu     : '21.0.1',
+                modVersion  : '26.3-0.4.4',
+                toastCompat : 'src/compat/26.2/java',
+                clientCompat: 'src/compat/legacy/java',
+        ],
+        '26.4': [
+                dependency  : '~26.4',
+                fabricApi   : '0.164.1+26.4',
+                modMenu     : '22.0.0-alpha.1',
+                modVersion  : '26.4-0.4.4',
+                toastCompat : 'src/compat/26.2/java',
+                clientCompat: 'src/compat/26.4/java',
+        ],
+]
+def minecraftVersion = providers.gradleProperty('minecraft_version').getOrElse('26.4')
+def profile = minecraftProfiles[minecraftVersion]
+if (profile == null) {
+    throw new GradleException("Unsupported Minecraft version '${minecraftVersion}'. " +
+            "Supported versions: ${minecraftProfiles.keySet().join(', ')}")
+}
+
+version = profile.modVersion
 
 base {
     archivesName = 'batterydisplay'
@@ -20,14 +62,8 @@ loom {
 
 // Version-specific shims: 26.1 moved the toast manager; 26.4 changed HUD rendering,
 // sound helpers, and GUI blit pipelines.
-def toastCompat = minecraft_version.startsWith('26.1')
-        ? 'src/compat/26.1/java'
-        : 'src/compat/26.2/java'
-def clientCompat = minecraft_version.startsWith('26.4')
-        ? 'src/compat/26.4/java'
-        : 'src/compat/legacy/java'
-sourceSets.client.java.srcDir(toastCompat)
-sourceSets.client.java.srcDir(clientCompat)
+sourceSets.client.java.srcDir(profile.toastCompat)
+sourceSets.client.java.srcDir(profile.clientCompat)
 
 repositories {
     mavenCentral()
@@ -39,12 +75,12 @@ repositories {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${minecraft_version}"
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
     implementation "net.fabricmc:fabric-loader:${loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${profile.fabricApi}"
     // Optional: compiled against, present in runClient, never required by the JAR.
-    compileOnly "com.terraformersmc:modmenu:${modmenu_version}"
-    localRuntime "com.terraformersmc:modmenu:${modmenu_version}"
+    compileOnly "com.terraformersmc:modmenu:${profile.modMenu}"
+    localRuntime "com.terraformersmc:modmenu:${profile.modMenu}"
 
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -53,9 +89,9 @@ dependencies {
 
 processResources {
     def modVersion = project.version
-    def minecraftDependency = project.minecraft_dependency
+    def minecraftDependency = profile.dependency
     def loaderVersion = project.loader_version
-    def fabricApiVersion = project.fabric_api_version
+    def fabricApiVersion = profile.fabricApi
     inputs.property 'version', modVersion
     inputs.property 'minecraftDependency', minecraftDependency
     inputs.property 'loaderVersion', loaderVersion
