@@ -9,7 +9,7 @@
   "environment": "client",
   "entrypoints": {
     "client": [
-      "lat.acer.batterydisplay.BatteryDisplayClient"
+      "lat.acer.batterydisplay.BatteryDisplayFabric"
     ],
     "modmenu": [
       "lat.acer.batterydisplay.BatteryDisplayModMenu"
@@ -19,9 +19,9 @@
     "modmenu": "*"
   },
   "depends": {
-    "fabricloader": ">=${loaderVersion}",
-    "minecraft": "${minecraftDependency}",
-    "java": ">=25",
-    "fabric-api": ">=${fabricApiVersion}"
+    "fabricloader": ">=${fabric_loader_version}",
+    "minecraft": "${minecraft_dependency}",
+    "java": ">=${java_version}",
+    "fabric-api": ">=${fabric_version}"
   }
 }

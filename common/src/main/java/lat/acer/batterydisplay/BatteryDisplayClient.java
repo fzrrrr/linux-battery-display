@@ -2,16 +2,9 @@ package lat.acer.batterydisplay;
 
 import java.nio.file.Path;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-import com.mojang.blaze3d.platform.InputConstants;
-
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,7 +13,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
-public final class BatteryDisplayClient implements ClientModInitializer {
+/**
+ * Loader-agnostic client controller. Each loader entry point creates the key mapping,
+ * calls {@link #init(Path, KeyMapping)} during client setup, and forwards the loader's
+ * tick, shutdown, and HUD events here.
+ */
+public final class BatteryDisplayClient {
     private static final int TEXTURE_SIZE = 16;
     private static final int ICON_WIDTH = 16;
     private static final int ICON_TOP = 4;
@@ -35,34 +33,23 @@ public final class BatteryDisplayClient implements ClientModInitializer {
             "batterydisplay", "textures/gui/bolt.png");
     private static final SystemToast.SystemToastId WARNING_TOAST = new SystemToast.SystemToastId();
 
-    private volatile BatteryState batteryState = BatteryState.UNKNOWN;
-    private final LowBatteryTracker lowBattery = new LowBatteryTracker();
-    // Static so the optional Mod Menu entry point edits the same live settings.
+    private static volatile BatteryState batteryState = BatteryState.UNKNOWN;
+    private static final LowBatteryTracker LOW_BATTERY = new LowBatteryTracker();
+    // Static so the optional Mod Menu / NeoForge config screen edits the same live settings.
     private static BatteryDisplayConfig config;
-    private KeyMapping toggleKey;
+    private static KeyMapping toggleKey;
+    private static ScheduledExecutorService poller;
 
-    static BatteryDisplayConfig config() {
-        return config;
+    private BatteryDisplayClient() {
     }
 
-    private static Identifier[] createBatteryIcons() {
-        var icons = new Identifier[14];
-        for (int index = 0; index < icons.length; index++) {
-            String suffix = index < 10 ? "0" + index : Integer.toString(index);
-            icons[index] = Identifier.fromNamespaceAndPath(
-                    "batterydisplay", "textures/gui/battery_" + suffix + ".png");
-        }
-        return icons;
-    }
-
-    @Override
-    public void onInitializeClient() {
-        config = BatteryDisplayConfig.load(
-                FabricLoader.getInstance().getConfigDir().resolve("batterydisplay.json"));
+    public static void init(Path configDir, KeyMapping key) {
+        config = BatteryDisplayConfig.load(configDir.resolve("batterydisplay.json"));
+        toggleKey = key;
 
         var reader = new LinuxBatteryReader(Path.of("/sys/class/power_supply"));
         var estimator = new RemainingEstimator();
-        var poller = Executors.newSingleThreadScheduledExecutor(task -> {
+        poller = Executors.newSingleThreadScheduledExecutor(task -> {
             var thread = new Thread(task, "batterydisplay-reader");
             thread.setDaemon(true);
             return thread;
@@ -71,36 +58,27 @@ public final class BatteryDisplayClient implements ClientModInitializer {
         // Publish percentage, charging status, and estimate together so a frame sees one reading.
         poller.scheduleWithFixedDelay(() -> batteryState = estimator.smooth(reader.readState()),
                 0, 5, TimeUnit.SECONDS);
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> poller.shutdownNow());
-
-        // Unbound by default so it cannot conflict; players assign it under Controls.
-        var category = KeyMapping.Category.register(
-                Identifier.fromNamespaceAndPath("batterydisplay", "main"));
-        // The (name, keysym, category) constructor exists on every supported version; the
-        // InputConstants.Type enum it would otherwise need was renamed in 26.3.
-        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.batterydisplay.toggle",
-                InputConstants.UNKNOWN.getValue(), category));
-        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
-
-        // Inherit vanilla's hide-HUD (F1) behavior from the chat layer.
-        ClientCompat.registerHudBefore(
-                VanillaHudElements.CHAT,
-                Identifier.fromNamespaceAndPath("batterydisplay", "battery"),
-                this::render);
     }
 
-    private void tick(Minecraft client) {
+    public static void shutdown() {
+        if (poller != null) {
+            poller.shutdownNow();
+            poller = null;
+        }
+    }
+
+    public static void tick(Minecraft client) {
         while (toggleKey.consumeClick()) {
             config.enabled = !config.enabled;
             config.save();
         }
 
         BatteryState state = batteryState;
-        if (!lowBattery.update(state, config.lowThreshold)) {
+        if (!LOW_BATTERY.update(state, config.lowThreshold)) {
             return;
         }
         if (config.warningSound) {
-            ClientCompat.playBell(client);
+            RenderCompat.playBell(client);
         }
         if (config.warningToast) {
             SystemToast.addOrUpdate(ToastAccess.of(client), WARNING_TOAST,
@@ -109,15 +87,7 @@ public final class BatteryDisplayClient implements ClientModInitializer {
         }
     }
 
-    private boolean hidden(BatteryState state) {
-        if (!config.enabled || (config.hideWhileCharging && state.charging())) {
-            return true;
-        }
-        return state.percentage().isPresent()
-                && state.percentage().getAsInt() > config.hideAbovePercent;
-    }
-
-    private void render(GuiGraphicsExtractor graphics) {
+    public static void render(GuiGraphicsExtractor graphics) {
         var client = Minecraft.getInstance();
         BatteryState state = batteryState;
         // No usable battery (e.g. a desktop PC): draw nothing at all.
@@ -136,11 +106,11 @@ public final class BatteryDisplayClient implements ClientModInitializer {
         int y = position.y();
 
         // Crop the transparent rows: the HUD row follows the visible battery, not its canvas.
-        ClientCompat.blit(graphics, BATTERY_ICONS[state.iconIndex()],
+        RenderCompat.blit(graphics, BATTERY_ICONS[state.iconIndex()],
                 x, y, 0.0F, (float) ICON_TOP,
                 ICON_WIDTH, ICON_HEIGHT, TEXTURE_SIZE, TEXTURE_SIZE);
         if (state.charging()) {
-            ClientCompat.blit(graphics, BOLT_ICON,
+            RenderCompat.blit(graphics, BOLT_ICON,
                     x + ICON_WIDTH - BOLT_SIZE, y + ICON_HEIGHT - BOLT_SIZE,
                     0.0F, 0.0F, BOLT_SIZE, BOLT_SIZE, BOLT_SIZE, BOLT_SIZE);
         }
@@ -148,10 +118,32 @@ public final class BatteryDisplayClient implements ClientModInitializer {
                 y, textColor(), true);
     }
 
-    private int textColor() {
-        if (!lowBattery.isLow()) {
+    static BatteryDisplayConfig config() {
+        return config;
+    }
+
+    private static boolean hidden(BatteryState state) {
+        if (!config.enabled || (config.hideWhileCharging && state.charging())) {
+            return true;
+        }
+        return state.percentage().isPresent()
+                && state.percentage().getAsInt() > config.hideAbovePercent;
+    }
+
+    private static int textColor() {
+        if (!LOW_BATTERY.isLow()) {
             return TEXT_COLOR;
         }
         return (Util.getMillis() / BLINK_MILLIS) % 2 == 0 ? LOW_COLOR : TEXT_COLOR;
+    }
+
+    private static Identifier[] createBatteryIcons() {
+        var icons = new Identifier[14];
+        for (int index = 0; index < icons.length; index++) {
+            String suffix = index < 10 ? "0" + index : Integer.toString(index);
+            icons[index] = Identifier.fromNamespaceAndPath(
+                    "batterydisplay", "textures/gui/battery_" + suffix + ".png");
+        }
+        return icons;
     }
 }

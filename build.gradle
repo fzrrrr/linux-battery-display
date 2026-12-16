@@ -1,178 +1,102 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
 
 // Per-version dependency and compatibility matrix. Select with -Pminecraft_version=26.2.
+// Every invocation builds both the Fabric and the NeoForge jar for the selected version.
 def minecraftProfiles = [
         '26.1': [
-                dependency   : '~26.1',
-                loaderVersion: '0.18.4',
-                fabricApi    : '0.143.12+26.1',
-                modMenu      : '18.0.0',
-                modVersion   : '26.1-0.4.5',
-                toastCompat  : 'src/compat/26.1/java',
-                clientCompat : 'src/compat/legacy/java',
+                modVersion         : '26.1-0.4.5',
+                minecraftDependency: '~26.1',
+                minecraftRange     : '[26.1,26.2)',
+                neoForm            : '26.1.2-1',
+                neoforge           : '26.1.2.130',
+                fabricLoader       : '0.18.4',
+                fabricApi          : '0.144.0+26.1',
+                modMenu            : '18.0.0',
+                toastCompat        : 'src/compat/26.1/java',
+                renderCompat       : 'src/compat/legacy/java',
+                hudCompat          : 'src/compat/legacy/java',
         ],
         '26.2': [
-                dependency   : '~26.2',
-                loaderVersion: '0.18.4',
-                fabricApi    : '0.145.6+26.2',
-                modMenu      : '19.0.0-alpha.1',
-                modVersion   : '26.2-0.4.5',
-                toastCompat  : 'src/compat/26.2/java',
-                clientCompat : 'src/compat/legacy/java',
+                modVersion         : '26.2-0.4.5',
+                minecraftDependency: '~26.2',
+                minecraftRange     : '[26.2,26.3)',
+                neoForm            : '26.2-2',
+                neoforge           : '26.2.0.95',
+                fabricLoader       : '0.19.3',
+                fabricApi          : '0.152.1+26.2',
+                modMenu            : '19.0.0-alpha.1',
+                toastCompat        : 'src/compat/26.2/java',
+                renderCompat       : 'src/compat/legacy/java',
+                hudCompat          : 'src/compat/legacy/java',
         ],
         '26.3': [
-                dependency   : '~26.3',
-                loaderVersion: '0.19.2',
-                fabricApi    : '0.153.1+26.3',
-                modMenu      : '21.0.0',
-                modVersion   : '26.3-0.4.5',
-                toastCompat  : 'src/compat/26.2/java',
-                clientCompat : 'src/compat/legacy/java',
+                modVersion         : '26.3-0.4.5',
+                minecraftDependency: '~26.3',
+                minecraftRange     : '[26.3,26.4)',
+                neoForm            : '26.3-1',
+                neoforge           : '26.3.0.119',
+                fabricLoader       : '0.19.5',
+                fabricApi          : '0.160.6+26.3',
+                modMenu            : '21.0.0',
+                toastCompat        : 'src/compat/26.2/java',
+                renderCompat       : 'src/compat/legacy/java',
+                hudCompat          : 'src/compat/legacy/java',
         ],
         '26.4': [
-                dependency   : '~26.4',
-                loaderVersion: '0.20.0',
-                fabricApi    : '0.164.1+26.4',
-                modMenu      : '22.0.0-alpha.1',
-                modVersion   : '26.4-0.4.5',
-                toastCompat  : 'src/compat/26.2/java',
-                clientCompat : 'src/compat/26.4/java',
+                modVersion         : '26.4-0.4.5',
+                minecraftDependency: '~26.4',
+                minecraftRange     : '[26.4,26.5)',
+                neoForm            : '26.4-1',
+                neoforge           : '26.4.0.34-beta',
+                fabricLoader       : '0.20.1',
+                fabricApi          : '0.169.2+26.4',
+                modMenu            : '22.0.0-alpha.1',
+                toastCompat        : 'src/compat/26.2/java',
+                renderCompat       : 'src/compat/26.4/java',
+                hudCompat          : 'src/compat/26.4/java',
         ],
 ]
-def minecraftVersion = providers.gradleProperty('minecraft_version').getOrElse('26.4')
-def profile = minecraftProfiles[minecraftVersion]
+
+def selectedVersion = providers.gradleProperty('minecraft_version').getOrElse('26.4')
+def profile = minecraftProfiles[selectedVersion]
 if (profile == null) {
-    throw new GradleException("Unsupported Minecraft version '${minecraftVersion}'. " +
+    throw new GradleException("Unsupported Minecraft version '${selectedVersion}'. " +
             "Supported versions: ${minecraftProfiles.keySet().join(', ')}")
 }
 
-version = profile.modVersion
+ext {
+    // Common metadata shared by the convention plugins and the mod metadata files.
+    mod_id = 'batterydisplay'
+    mod_name = 'Linux Battery Display'
+    mod_author = 'fzrrrr'
+    license = 'MIT'
+    credits = ''
+    mod_description = 'A small, Linux battery percentage display in the bottom-right corner of your HUD.'
+    java_version = 25
 
-base {
-    archivesName = 'batterydisplay'
+    // Selected Minecraft version and its loader toolchain.
+    minecraft_version = selectedVersion
+    minecraft_dependency = profile.minecraftDependency
+    minecraft_version_range = profile.minecraftRange
+    mod_version = profile.modVersion
+    neo_form_version = profile.neoForm
+    neoforge_version = profile.neoforge
+    neoforge_version_range = "[${profile.neoforge},)".toString()
+    neoforge_loader_version_range = '[4,)'
+    fabric_loader_version = profile.fabricLoader
+    fabric_version = profile.fabricApi
+    mod_menu_version = profile.modMenu
+
+    // Version-specific source shims, relative to the project that owns them.
+    toast_compat = profile.toastCompat
+    render_compat = profile.renderCompat
+    hud_compat = profile.hudCompat
 }
 
-loom {
-    splitEnvironmentSourceSets()
-    mods {
-        'batterydisplay' {
-            sourceSet sourceSets.main
-            sourceSet sourceSets.client
-        }
-    }
-}
-
-// Version-specific shims: 26.1 moved the toast manager; 26.4 changed HUD rendering,
-// sound helpers, and GUI blit pipelines.
-sourceSets.client.java.srcDir(profile.toastCompat)
-sourceSets.client.java.srcDir(profile.clientCompat)
-
-repositories {
-    mavenCentral()
-    maven {
-        name = 'TerraformersMC'
-        url = 'https://maven.terraformersmc.com/releases/'
-        content { includeGroup 'com.terraformersmc' }
-    }
-}
-
-dependencies {
-    minecraft "com.mojang:minecraft:${minecraftVersion}"
-    implementation "net.fabricmc:fabric-loader:${profile.loaderVersion}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${profile.fabricApi}"
-    // Optional: compiled against, present in runClient, never required by the JAR.
-    compileOnly "com.terraformersmc:modmenu:${profile.modMenu}"
-    localRuntime "com.terraformersmc:modmenu:${profile.modMenu}"
-
-    testImplementation platform('org.junit:junit-bom:5.13.4')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-processResources {
-    def modVersion = project.version
-    def minecraftDependency = profile.dependency
-    def loaderVersion = profile.loaderVersion
-    def fabricApiVersion = profile.fabricApi
-    inputs.property 'version', modVersion
-    inputs.property 'minecraftDependency', minecraftDependency
-    inputs.property 'loaderVersion', loaderVersion
-    inputs.property 'fabricApiVersion', fabricApiVersion
-    filesMatching('fabric.mod.json') {
-        expand 'version': modVersion,
-                'minecraftDependency': minecraftDependency,
-                'loaderVersion': loaderVersion,
-                'fabricApiVersion': fabricApiVersion
-    }
-}
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
-    withSourcesJar()
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.release = 25
-}
-
-test {
-    useJUnitPlatform()
-    // Keep test-created files in this project, not the system temp directory.
-    def temporaryDirectory = layout.buildDirectory.dir('tmp/tests')
-    systemProperty 'java.io.tmpdir', temporaryDirectory.get().asFile.absolutePath
-    doFirst {
-        temporaryDirectory.get().asFile.mkdirs()
-    }
-}
-
-jar {
-    from('LICENSE')
-}
-
-// Compilation alone cannot catch a misspelled Fabric entry point or missing PNG.
-def verifyModJar = tasks.register('verifyModJar') {
-    group = 'verification'
-    description = 'Checks the packaged mod ID, entry points, and artwork.'
-    inputs.file(tasks.named('jar', Jar).flatMap { it.archiveFile })
-
-    doLast { task ->
-        new java.util.zip.ZipFile(task.inputs.files.singleFile).withCloseable { zip ->
-            def metadataEntry = zip.getEntry('fabric.mod.json')
-            if (metadataEntry == null) {
-                throw new GradleException('The JAR is missing fabric.mod.json')
-            }
-            def metadata = zip.getInputStream(metadataEntry).withCloseable { stream ->
-                new groovy.json.JsonSlurper().parseText(stream.getText('UTF-8'))
-            }
-            if (metadata.id != 'batterydisplay') {
-                throw new GradleException('Expected the mod ID batterydisplay')
-            }
-            if (!metadata.entrypoints?.client) {
-                throw new GradleException('The mod must declare a client entry point')
-            }
-            metadata.entrypoints.client.each { entrypoint ->
-                def classPath = entrypoint.replace('.', '/') + '.class'
-                if (zip.getEntry(classPath) == null) {
-                    throw new GradleException("Entry-point class is missing from the JAR: ${entrypoint}")
-                }
-            }
-            def assets = [metadata.icon, 'assets/batterydisplay/textures/gui/bolt.png']
-            (0..13).each { index ->
-                def suffix = index < 10 ? "0${index}" : "${index}"
-                assets.add("assets/batterydisplay/textures/gui/battery_${suffix}.png".toString())
-            }
-            assets.each { path ->
-                if (!path || zip.getEntry(path) == null) {
-                    throw new GradleException("Artwork is missing from the JAR: ${path}")
-                }
-            }
-        }
-    }
-}
-
-tasks.named('check') {
-    dependsOn verifyModJar
+allprojects {
+    group = 'lat.acer'
+    version = profile.modVersion
 }

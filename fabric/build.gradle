@@ -1,0 +1,86 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.fabricmc.fabric-loom'
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'TerraformersMC'
+        url = 'https://maven.terraformersmc.com/releases/'
+        content { includeGroup 'com.terraformersmc' }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    // Optional: compiled against, present in runClient, never required by the JAR.
+    compileOnly "com.terraformersmc:modmenu:${mod_menu_version}"
+    localRuntime "com.terraformersmc:modmenu:${mod_menu_version}"
+}
+
+loom {
+    runs {
+        client {
+            client()
+            setConfigName('Fabric Client')
+            ideConfigGenerated(true)
+            runDir('runs/client')
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+// 26.1-26.3 use two-argument HUD callbacks; 26.4 uses one-argument callbacks.
+sourceSets.main.java.srcDir(hud_compat)
+
+// Compilation alone cannot catch a misspelled Fabric entry point or missing PNG.
+def verifyModJar = tasks.register('verifyModJar') {
+    group = 'verification'
+    description = 'Checks the packaged mod ID, entry points, and artwork.'
+    inputs.file(tasks.named('jar', Jar).flatMap { it.archiveFile })
+
+    doLast { task ->
+        new java.util.zip.ZipFile(task.inputs.files.singleFile).withCloseable { zip ->
+            def metadataEntry = zip.getEntry('fabric.mod.json')
+            if (metadataEntry == null) {
+                throw new GradleException('The JAR is missing fabric.mod.json')
+            }
+            def metadata = zip.getInputStream(metadataEntry).withCloseable { stream ->
+                new groovy.json.JsonSlurper().parseText(stream.getText('UTF-8'))
+            }
+            if (metadata.id != 'batterydisplay') {
+                throw new GradleException('Expected the mod ID batterydisplay')
+            }
+            if (!metadata.entrypoints?.client) {
+                throw new GradleException('The mod must declare a client entry point')
+            }
+            metadata.entrypoints.client.each { entrypoint ->
+                def classPath = entrypoint.replace('.', '/') + '.class'
+                if (zip.getEntry(classPath) == null) {
+                    throw new GradleException("Entry-point class is missing from the JAR: ${entrypoint}")
+                }
+            }
+            def assets = [metadata.icon, 'assets/batterydisplay/textures/gui/bolt.png']
+            (0..13).each { index ->
+                def suffix = index < 10 ? "0${index}" : "${index}"
+                assets.add("assets/batterydisplay/textures/gui/battery_${suffix}.png".toString())
+            }
+            assets.each { path ->
+                if (!path || zip.getEntry(path) == null) {
+                    throw new GradleException("Artwork is missing from the JAR: ${path}")
+                }
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn verifyModJar
+}

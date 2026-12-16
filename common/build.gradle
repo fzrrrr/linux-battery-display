@@ -1,0 +1,35 @@
+plugins {
+    id 'multiloader-common'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    neoFormVersion = neo_form_version
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Version-specific shims shared by both loaders.
+sourceSets.main.java.srcDir(toast_compat)
+sourceSets.main.java.srcDir(render_compat)
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Provided by Minecraft at runtime; NeoForm's test classpath needs them explicitly.
+    testRuntimeOnly 'com.google.code.gson:gson:2.13.2'
+    testRuntimeOnly 'org.slf4j:slf4j-api:2.0.17'
+}
+
+test {
+    useJUnitPlatform()
+    // Keep test-created files in this project, not the system temp directory.
+    def temporaryDirectory = layout.buildDirectory.dir('tmp/tests')
+    systemProperty 'java.io.tmpdir', temporaryDirectory.get().asFile.absolutePath
+    doFirst {
+        temporaryDirectory.get().asFile.mkdirs()
+    }
+}

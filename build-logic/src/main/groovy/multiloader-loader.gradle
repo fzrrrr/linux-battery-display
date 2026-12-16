@@ -1,0 +1,12 @@
+plugins {
+    id 'multiloader-common'
+}
+
+// Compile the shared sources directly into each loader jar. This keeps the common
+// project's compiled output out of the loader classpath and avoids shadow/JarJar.
+def commonDir = rootProject.project(':common').projectDir
+
+sourceSets.main.java.srcDir(new File(commonDir, 'src/main/java'))
+sourceSets.main.java.srcDir(new File(commonDir, toast_compat))
+sourceSets.main.java.srcDir(new File(commonDir, render_compat))
+sourceSets.main.resources.srcDir(new File(commonDir, 'src/main/resources'))
